@@ -10,7 +10,7 @@
 //! 1. **Segments.** Runs are grouped into lines in painting order
 //!    ([`crate::reader::text`]'s baseline-shift / backtrack rule) and
 //!    each line is cut where two consecutive runs stand more than
-//!    [`SEGMENT_GAP_EM`] apart, so a row painted across a gutter yields
+//!    `SEGMENT_GAP_EM` apart, so a row painted across a gutter yields
 //!    one segment per column. Every segment gets coordinates in the
 //!    frame of its own writing direction: `s` along the baseline, `t`
 //!    across it (lines progress toward smaller `t`). Segments are

@@ -30,7 +30,7 @@
 //!
 //! Attachments without an explicit `AFRelationship` continue to behave
 //! exactly as before (no `/AF` entries written; round-33 byte shape
-//! preserved). The reader-side [`crate::read_pdf_attachments`] surfaces
+//! preserved). The reader-side [`fn@crate::read_pdf_attachments`] surfaces
 //! the parsed relationship on its [`crate::PdfAttachment::af_relationship`]
 //! field.
 //!

@@ -1,6 +1,6 @@
 //! SVG elliptic-arc to cubic-Bezier flattening.
 //!
-//! Round-1 only need is to convert each [`PathCommand::ArcTo`] into a
+//! Round-1 only need is to convert each [`PathCommand::ArcTo`](oxideav_core::PathCommand::ArcTo) into a
 //! sequence of `(c1, c2, end)` cubic segments so the operator emitter
 //! can keep its dispatch trivial. The math follows SVG 1.1 Appendix
 //! F.6.5 (endpoint→centre conversion) plus the well-known
@@ -13,7 +13,7 @@ use oxideav_core::vector::Point;
 
 /// Flatten one SVG elliptic arc segment from `start` to `end` into a
 /// list of cubic segments. The emitter calls this once per
-/// [`PathCommand::ArcTo`].
+/// [`PathCommand::ArcTo`](oxideav_core::PathCommand::ArcTo).
 ///
 /// Returns `Vec<(c1, c2, end)>` ready for `emit_cubic`. An empty
 /// result means the arc collapsed to a point (degenerate); the caller

@@ -108,7 +108,7 @@ impl TrustStore {
     ///
     /// Round 18: also appended to the multi-entry SKI index so multiple
     /// certs with the same SKI but different validity windows survive
-    /// (the single-entry [`Self::by_ski`] still keeps last-writer-wins
+    /// (the single-entry `Self::by_ski` still keeps last-writer-wins
     /// semantics for the [`Self::lookup`] fast path).
     pub fn insert_certificate(&mut self, cert: Certificate) {
         let ias_key = (cert.issuer_der.clone(), cert.serial.clone());

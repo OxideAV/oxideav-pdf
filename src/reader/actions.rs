@@ -148,7 +148,7 @@ pub enum ActionKind {
         raw_dest: Option<String>,
     },
     /// `/S /GoToR` — remote go-to (§12.6.4.3 Table 200).
-    /// `/F` is the [Filespec](crate::reader::attachments) — surfaced
+    /// `/F` is the [Filespec](mod@crate::reader::attachments) — surfaced
     /// as its `/UF`/`/F` filename string.
     GoToR {
         /// Remote file path / URI from the file specification.

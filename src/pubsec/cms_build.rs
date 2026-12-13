@@ -480,7 +480,7 @@ pub fn rsa_pkcs1_encrypt(pubkey: &rsa::RsaPublicKey, cek: &[u8]) -> Result<Vec<u
 // ───────── Round-12: KARI builder (decoder-only helper) ─────────
 
 /// Originator side of a KARI slot — mirrors RFC 5652 §6.2.2's
-/// `OriginatorIdentifierOrKey` CHOICE. Used by [`build_envelope_kari`]
+/// `OriginatorIdentifierOrKey` CHOICE. Used by `build_envelope_kari`
 /// to assemble fixture envelopes for the round-12 KARI decoder unit
 /// + integration tests.
 #[derive(Debug, Clone)]

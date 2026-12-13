@@ -367,7 +367,7 @@ impl OriginatorInfo {
 pub struct EnvelopedData {
     /// Backwards-compatible KTRI-only view of the recipients SET. Code
     /// written against round 10/11 keeps working — only KTRI slots are
-    /// surfaced through this list. Round 12 introduces [`Self::all`]
+    /// surfaced through this list. Round 12 introduces `Self::all`
     /// for callers that want the KARI slots too.
     pub recipients: Vec<KeyTransRecipientInfo>,
     /// Round-12 view: every recognised RecipientInfo (KTRI + KARI) in

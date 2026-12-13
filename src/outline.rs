@@ -2,7 +2,7 @@
 //!
 //! Writer-side scaffolding for ISO 32000-1 §12.3.3 (Document Outline)
 //! and §12.5.6.5 (Link Annotations). The reader-side parsers live in
-//! [`crate::reader::outline`] and [`crate::reader::link`]. Together
+//! [`mod@crate::reader::outline`] and [`crate::reader::link`]. Together
 //! they round-trip the bookmark tree + the per-page link annotation
 //! list a typical "PDF report with hyperlinks" carries.
 //!

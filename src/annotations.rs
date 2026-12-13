@@ -363,7 +363,7 @@ pub enum AnnotationKind {
     ///
     /// The `/Parent` field is normatively an indirect reference per
     /// Table 183; the writer takes a 0-based index into the same
-    /// `annotations` slice as [`Self::parent_index`] and resolves it
+    /// `annotations` slice as `Self::parent_index` and resolves it
     /// to the actual on-wire object id after every annotation has
     /// been allocated.
     Popup {

@@ -1,12 +1,12 @@
-//! Top-level reader — bytes → resolved [`Document`] / [`Scene`].
+//! Top-level reader — bytes → resolved [`Document`](crate::objects::Document) / [`Scene`].
 //!
 //! Glues [`crate::reader::xref`] (locate + parse cross-reference
 //! table) and [`crate::reader::parse`] (decode an indirect object at
 //! a given byte offset) into a one-shot pipeline:
 //!
-//! 1. [`load_xref`] — locate `startxref`, parse the xref table,
+//! 1. `load_xref` — locate `startxref`, parse the xref table,
 //!    keep the trailer dict.
-//! 2. [`fetch_object`] — given an [`ObjectId`], seek to the byte
+//! 2. `fetch_object` — given an [`ObjectId`], seek to the byte
 //!    offset, decode the indirect object's body (recursively
 //!    resolving references on demand).
 //! 3. [`read_pdf_to_scene`] — top-level entry point: bytes →

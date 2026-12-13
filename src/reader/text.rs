@@ -25,7 +25,7 @@
 //! (Table 109 + Figure 46): a rightward gap wider than a quarter-em is
 //! recovered as an inter-word space, so words a producer separated with
 //! a bare displacement (no literal space glyph) extract correctly while
-//! tight intra-word kerning stays joined. See [`TextWalker::emit_show_tj`].
+//! tight intra-word kerning stays joined. See `TextWalker::emit_show_tj`.
 //!
 //! Reading-order reconstruction (column / paragraph segmentation) is a
 //! future-round followup. The runs come out in stream order — exactly
@@ -375,7 +375,7 @@ impl PdfTextExtraction {
 ///   in text faces, 0.17 em for TeX's most-shrunk interword glue)
 ///   lands above it. The letter spacing is measured on the line
 ///   itself when it is laid down glyph by glyph (see
-///   [`letter_spacing_estimate`]), so tracked headings keep their
+///   `letter_spacing_estimate`), so tracked headings keep their
 ///   words. A literal space glyph on either side of the boundary is
 ///   kept as is, never doubled.
 /// * **Otherwise** the runs are glued, so per-glyph shows rebuild
@@ -389,7 +389,7 @@ impl PdfTextExtraction {
 /// previous run's end. Vertical-writing runs use the perpendicular
 /// axis as their line axis. The thresholds are extraction heuristics
 /// — the spec defines the geometry, not a word-break rule — and are
-/// shared with the `TJ` in-run kern rule ([`TextWalker::WORD_BREAK_GAP`]).
+/// shared with the `TJ` in-run kern rule (`TextWalker::WORD_BREAK_GAP`).
 pub fn assemble_text(runs: &[TextRun]) -> String {
     let lines = stream_lines(runs);
     let mut out = String::new();

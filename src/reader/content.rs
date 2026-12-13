@@ -189,7 +189,7 @@ pub fn parse_content_stream_full(
 ///
 /// `shading_resources` follows the same one-hop-indirect contract as
 /// `ext_gstate` and `font_resources`: callers go through
-/// [`crate::reader::document::resolve_shading_resources`] to get a
+/// `crate::reader::document::resolve_shading_resources` to get a
 /// resolved dict whose per-name entries are direct `Object::Dict`
 /// values. When `shading_resources` is `None` or doesn't contain the
 /// `sh`-named key, the event still fires but its `shading_dict` is
@@ -238,7 +238,7 @@ pub fn parse_content_stream_full_with_shading(
 ///
 /// `color_space_resources` follows the same one-hop-resolved contract
 /// as the other resource dicts: callers go through
-/// [`crate::reader::document::resolve_color_space_resources`] to get a
+/// `crate::reader::document::resolve_color_space_resources` to get a
 /// dict whose per-name entries are resolved colour-space `Object`s
 /// (ICC profile streams replaced by their dictionaries, Indexed lookup
 /// streams replaced by their decoded bytes). When
@@ -286,7 +286,7 @@ pub fn parse_content_stream_full_with_color_space(
 /// `/Resources /Properties` subdictionary). `properties_resources`
 /// follows the same one-hop-indirect contract as the other resource
 /// dicts: callers go through
-/// [`crate::reader::document::resolve_properties_resources`] to get a
+/// `crate::reader::document::resolve_properties_resources` to get a
 /// dict whose per-name entries are direct `Object::Dict` values. When
 /// `properties_resources` is `None` or doesn't contain the named key,
 /// the event still fires but its `properties` stays `None`.
@@ -680,7 +680,7 @@ pub enum TextShowOp {
 /// The walker does NOT decode the payload into pixels — that belongs
 /// to the image pipeline. It captures the resolved
 /// [`PdfInlineImage`] (dictionary + filter-peeled payload, per
-/// [`crate::reader::inline_images`]) together with the placement
+/// [`fn@crate::reader::inline_images`]) together with the placement
 /// context that §8.9 / §8.7.3.4 require to position it:
 ///
 /// * `ctm` — the composed current transformation matrix at the `BI`.

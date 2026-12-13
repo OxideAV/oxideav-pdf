@@ -8,7 +8,7 @@
 //! takes an [`oxideav_scene::Scene`] in pages mode and emits one PDF
 //! Page per [`oxideav_scene::Page`].
 //!
-//! The walker lives in [`emit_group`] — it dispatches each [`Node`]
+//! The walker lives in `emit_group` — it dispatches each [`Node`]
 //! variant to the matching [`crate::operators`] helper, and remembers
 //! any gradient / opacity / image it encounters via the
 //! [`crate::resources::ResourceCollector`] so the page's `/Resources`
@@ -244,7 +244,7 @@ pub fn write_pdf_from_scene_with_xmp(scene: &Scene, xmp_bytes: &[u8]) -> Result<
 /// loud rather than silently emit a dangling destination.
 ///
 /// Reader-side recovery is via
-/// [`crate::reader::DocumentReader::outline`].
+/// `crate::reader::DocumentReader::outline`.
 pub fn write_pdf_from_scene_with_outlines(
     scene: &Scene,
     outlines: &[OutlineSpec],

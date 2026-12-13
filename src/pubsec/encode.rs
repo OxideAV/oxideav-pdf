@@ -331,7 +331,7 @@ impl PubSecEncryptionState {
 /// same per-object encryption key while seeing different permissions.
 ///
 /// The round-12 multi-CF encoder ALSO supports separate
-/// [`PubSecMultiCfConfig::cf_groups`] when the caller wants the
+/// `PubSecMultiCfConfig::cf_groups` when the caller wants the
 /// `/CF` dict to enumerate distinct CRYPT FILTERS (each with its
 /// own list); see [`PubSecMultiCfConfig`] for the shape.
 #[derive(Debug, Clone)]
@@ -1046,7 +1046,7 @@ impl PubSecEncryptionState {
     /// curve), all wrapping the same shared CEK with AES-256-WRAP.
     /// Symmetric to the round-14 reader path: the resulting
     /// `/Encrypt` dict opens via [`super::open_with_certificate`] when
-    /// the recipient passes a [`PubSecCredential`] carrying their EC
+    /// the recipient passes a [`PubSecCredential`](crate::pubsec::PubSecCredential) carrying their EC
     /// scalar.
     pub fn build_kari(config: &PubSecKariConfig) -> Result<Self, PdfError> {
         if config.recipients.is_empty() {

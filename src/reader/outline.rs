@@ -32,9 +32,9 @@
 //! aborts a branch when a cycle is observed (returns the prefix
 //! walked so far). A self-referential outline item — e.g.
 //! `8 0 obj << /Type /Outlines /First 8 0 R >>` — would otherwise
-//! drive [`walk_level`] into unbounded `/First` recursion and
+//! drive `walk_level` into unbounded `/First` recursion and
 //! overflow the thread stack (caught by the `parse` fuzzer); the
-//! shared visited-set plus a hard [`MAX_OUTLINE_DEPTH`] nesting cap
+//! shared visited-set plus a hard `MAX_OUTLINE_DEPTH` nesting cap
 //! bound the descent unconditionally.
 
 use std::collections::{HashMap, HashSet};

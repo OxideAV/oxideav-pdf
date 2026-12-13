@@ -25,7 +25,7 @@
 //!   key with `objnum` LE3 + `gennum` LE2 (+ `"sAlT"` for AES), MD5,
 //!   take first `n+5` ≤ 16 bytes.
 //! * **Algorithm 2** (V≤4) — encryption key: pad password to 32 bytes
-//!   with the canonical pad string, MD5(pad ‖ O ‖ P ‖ ID[0] ‖ optional
+//!   with the canonical pad string, MD5(pad ‖ O ‖ P ‖ `ID[0]` ‖ optional
 //!   `0xFFFFFFFF`); for R≥3, loop 50× MD5; final key is first `n`
 //!   bytes.
 //! * **Algorithm 2.A** — open-with-password orchestration for V=5

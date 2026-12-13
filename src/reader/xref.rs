@@ -28,7 +28,7 @@
 //! object slot that the classical table marks `free` is overridden
 //! by the corresponding `Compressed` entry from the `/XRefStm`.
 //!
-//! [`XrefTable`] turns into a [`Document`] of resolved indirect
+//! [`XrefTable`] turns into a [`Document`](crate::objects::Document) of resolved indirect
 //! objects via the top-level walker — the intermediate type lets the
 //! reader resolve indirect references on demand without re-parsing
 //! every object up front.

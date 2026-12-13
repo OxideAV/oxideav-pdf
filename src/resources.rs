@@ -125,7 +125,7 @@ impl ResourceCollector {
     /// rasteriser in the workspace); other layouts return `None` and
     /// the caller skips the image.
     ///
-    /// `width` / `height` come from the [`ImageRef::bounds`]
+    /// `width` / `height` come from the [`ImageRef::bounds`](oxideav_core::ImageRef::bounds)
     /// rectangle — `VideoFrame` itself doesn't carry geometry.
     pub fn add_rgba_image(
         &mut self,

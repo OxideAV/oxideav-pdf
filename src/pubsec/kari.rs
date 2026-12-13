@@ -32,7 +32,7 @@
 //! For the modern Edwards-family curves (X25519 + X448) we follow RFC
 //! 8418 §2.1 (X9.63 binding, secg-scheme OID family) AND RFC 8418 §2.2
 //! (HKDF binding, smime-alg OID family). The per-recipient choice is
-//! carried in [`KariKdf`]; the writer's [`KariRecipient`] carries it
+//! carried in [`KariKdf`]; the writer's [`KariRecipient`](crate::pubsec::encode::KariRecipient) carries it
 //! explicitly while the reader infers the KDF from the parsed
 //! `KeyAgreeRecipientInfo.keyEncryptionAlgorithm` OID. X25519 defaults
 //! to the SHA-256 X9.63 binding (matches its 128-bit security level);
