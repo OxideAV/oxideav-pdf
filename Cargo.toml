@@ -15,12 +15,9 @@ categories = ["multimedia::encoding"]
 
 [dependencies]
 oxideav-core = "0.1"
-# Scene model — round 2 adds multi-page output via `Scene::pages` and
-# scene-level `Metadata` plumbing into the PDF `/Info` dictionary. The
-# `default-features = false` cut drops the `raster` feature (and its
-# `oxideav-raster` transitive) — PDF is a vector-target writer and
-# never rasterises, so we don't need the raster fallback.
-oxideav-scene = { version = "0.1", default-features = false }
+# The reader and writer exchange public Scene and Page values with
+# callers. Accept the 0.1 and 0.2 APIs during the coordinated upgrade.
+oxideav-scene = { version = ">=0.1.4, <0.3", default-features = false }
 # Pure-Rust DEFLATE for FlateDecode-compressed content streams and
 # embedded RGBA image XObjects. `compcol` is Karpelès Lab's compression
 # collection — the workspace-wide DEFLATE/zlib backend the sibling
