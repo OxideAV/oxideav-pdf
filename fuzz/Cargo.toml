@@ -42,11 +42,18 @@ cargo-fuzz = true
 libfuzzer-sys = "0.4"
 # The `roundtrip` target builds a valid-by-construction document plan
 # and drives it through the writer, so it needs the core vector IR and
-# the multi-page scene model as a consumer would. These unify with the
-# same registry versions `oxideav-pdf` already resolves, so the built
-# `VectorFrame` / `Scene` types match the writer's exactly.
+# the multi-page scene model as a consumer would. The scene requirement
+# is the same range `oxideav-pdf` declares, so cargo resolves ONE scene
+# version for both and the built `VectorFrame` / `Scene` types match the
+# writer's exactly (a narrower range here would resolve a second,
+# incompatible copy).
+#
+# No `Cargo.lock` is committed for this crate: the harness resolves the
+# current registry on every run, exactly as the library's own CI does.
+# A committed lockfile goes stale against the path dependency and pins
+# sibling combinations that no longer build together.
 oxideav-core = "0.1"
-oxideav-scene = { version = "0.1", default-features = false }
+oxideav-scene = { version = ">=0.1.4, <0.3", default-features = false }
 
 [dependencies.oxideav-pdf]
 path = ".."

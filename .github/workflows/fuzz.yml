@@ -1,7 +1,7 @@
 name: Fuzz
 
 # Daily fuzz run for the cargo-fuzz harnesses under fuzz/. Splits the
-# 30-minute total budget across the 3 targets (~10 min each). The
+# 30-minute total budget across the 5 targets (~6 min each). The
 # harnesses are decode-only panic-free: PDF has no external library
 # worth pulling in as a cross-decode oracle (and the clean-room wall
 # bars qpdf / pdfium / poppler / mupdf source anyway), so no extra
