@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1](https://github.com/OxideAV/oxideav-pdf/compare/v0.3.0...v0.3.1) - 2026-12-25
+
+### Other
+
+- rustfmt the parse target imports; CHANGELOG entry for the harness build fix
+- resolve dependencies fresh instead of from a stale lockfile
+
 ### Fixed
 
 - Fuzz harness builds again: its lockfile is no longer committed (the stale one held `oxideav-otf` 0.1.1 under an `oxideav-scribe` 0.2.0 that needs 0.1.4), and the harness takes the same `oxideav-scene` range as the library so a single scene version is resolved.
