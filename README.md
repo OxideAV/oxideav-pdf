@@ -657,7 +657,7 @@ staged glyph list maps.
 
 ```toml
 [dependencies]
-oxideav-core = "0.1"
+oxideav-core = "0.3"
 oxideav-pdf  = "0.0"
 ```
 

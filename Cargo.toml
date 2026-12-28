@@ -14,7 +14,7 @@ keywords = ["multimedia", "pdf", "vector", "writer", "pure-rust"]
 categories = ["multimedia::encoding"]
 
 [dependencies]
-oxideav-core = "0.1"
+oxideav-core = "0.3"
 # The reader and writer exchange public Scene and Page values with
 # callers. Accept the 0.1 and 0.2 APIs during the coordinated upgrade.
 oxideav-scene = { version = ">=0.1.4, <0.3", default-features = false }
