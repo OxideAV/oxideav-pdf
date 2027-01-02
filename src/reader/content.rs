@@ -457,7 +457,9 @@ fn splice_weight(group: &Group) -> u64 {
 
 /// [`parse_content_stream_full_with_soft_masks`] drawing its `Do`
 /// splices from `splice_budget`, the allowance of the page being
-/// decoded.
+/// decoded. Document painting consumes only the scene, so leave the
+/// detailed text events (including owned font dictionaries) to the
+/// public content inspection APIs.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn parse_content_stream_in_page(
     input: &[u8],
@@ -474,7 +476,7 @@ pub(crate) fn parse_content_stream_in_page(
     transparency_groups: Option<&BTreeSet<String>>,
     image_xobjects: Option<&BTreeMap<String, ResolvedImageXObject>>,
     splice_budget: &Cell<u64>,
-) -> Result<ParsedContent, PdfError> {
+) -> Result<Group, PdfError> {
     let mut state = State::new(
         ext_gstate,
         font_resources,
@@ -490,8 +492,9 @@ pub(crate) fn parse_content_stream_in_page(
     .with_transparency_groups(transparency_groups)
     .with_image_xobjects(image_xobjects)
     .with_splice_budget(splice_budget);
+    state.collect_text_shows = false;
     state.parse(input)?;
-    Ok(state.finish())
+    Ok(state.finish().root)
 }
 
 // Internal: intermediate walker entry point (exposed for tests).
@@ -994,6 +997,7 @@ struct State<'a> {
     /// [`ContentTextShow`] events; when it's `None`, text-show
     /// operators stay round-3-no-op.
     font_resources: Option<&'a Dict>,
+    collect_text_shows: bool,
     /// Page's `/Resources /Shading` subdictionary, if the caller
     /// went through [`parse_content_stream_full_with_shading`] —
     /// `None` otherwise. Each per-name entry should already be a
@@ -1439,14 +1443,6 @@ enum Operand {
 enum ArrayElem {
     Number(f32),
     String(Vec<u8>),
-}
-
-/// One element of a `TJ` array, used while advancing the text matrix
-/// (§9.4.3 / §9.4.4): a shown string or a numeric kern adjustment
-/// (thousandths of a text-space unit).
-enum TjElem {
-    Str(Vec<u8>),
-    Kern(f32),
 }
 
 /// A PDF function (ISO 32000-1 §7.10) reduced to the two
@@ -3266,6 +3262,7 @@ impl<'a> State<'a> {
             stroke_alpha: 1.0,
             ext_gstate,
             font_resources,
+            collect_text_shows: true,
             shading_resources,
             color_space_resources,
             properties_resources,
@@ -3557,7 +3554,7 @@ impl<'a> State<'a> {
                 self.pop_q();
             }
             b"cm" => {
-                let nums = self.take_numbers(6)?;
+                let nums = self.take_numbers::<6>()?;
                 let t = Transform2D {
                     a: nums[0],
                     b: nums[1],
@@ -3605,7 +3602,7 @@ impl<'a> State<'a> {
                 self.current_point = p;
             }
             b"c" => {
-                let nums = self.take_numbers(6)?;
+                let nums = self.take_numbers::<6>()?;
                 let c1 = Point::new(nums[0], nums[1]);
                 let c2 = Point::new(nums[2], nums[3]);
                 let end = Point::new(nums[4], nums[5]);
@@ -3616,7 +3613,7 @@ impl<'a> State<'a> {
             }
             b"v" => {
                 // Shorthand cubic: c1 = current point.
-                let nums = self.take_numbers(4)?;
+                let nums = self.take_numbers::<4>()?;
                 let c1 = self.current_point;
                 let c2 = Point::new(nums[0], nums[1]);
                 let end = Point::new(nums[2], nums[3]);
@@ -3627,7 +3624,7 @@ impl<'a> State<'a> {
             }
             b"y" => {
                 // Shorthand cubic: c2 = end.
-                let nums = self.take_numbers(4)?;
+                let nums = self.take_numbers::<4>()?;
                 let c1 = Point::new(nums[0], nums[1]);
                 let end = Point::new(nums[2], nums[3]);
                 let c2 = end;
@@ -3638,7 +3635,7 @@ impl<'a> State<'a> {
             }
             b"re" => {
                 // x y w h re — a rectangle as a closed subpath.
-                let nums = self.take_numbers(4)?;
+                let nums = self.take_numbers::<4>()?;
                 let (x, y, w, h) = (nums[0], nums[1], nums[2], nums[3]);
                 let path = self.path_mut();
                 path.commands.push(PathCommand::MoveTo(Point::new(x, y)));
@@ -3706,27 +3703,27 @@ impl<'a> State<'a> {
                 // `rg` implicitly sets DeviceRGB nonstroking space
                 // (§8.6.8 Table 74) — track it so a later bare `sc`
                 // resolves in RGB.
-                let nums = self.take_numbers(3)?;
+                let nums = self.take_numbers::<3>()?;
                 self.fill_cs = ColorSpaceKind::DeviceRgb;
                 self.fill_tiling = None;
                 self.fill_tiling_color = None;
                 self.fill_paint = Some(Paint::Solid(rgb_from_unit(nums[0], nums[1], nums[2])));
             }
             b"RG" => {
-                let nums = self.take_numbers(3)?;
+                let nums = self.take_numbers::<3>()?;
                 self.stroke_cs = ColorSpaceKind::DeviceRgb;
                 self.stroke_tiling = None;
                 self.stroke_paint = Some(Paint::Solid(rgb_from_unit(nums[0], nums[1], nums[2])));
             }
             b"g" => {
-                let nums = self.take_numbers(1)?;
+                let nums = self.take_numbers::<1>()?;
                 self.fill_cs = ColorSpaceKind::DeviceGray;
                 self.fill_tiling = None;
                 self.fill_tiling_color = None;
                 self.fill_paint = Some(Paint::Solid(rgb_from_unit(nums[0], nums[0], nums[0])));
             }
             b"G" => {
-                let nums = self.take_numbers(1)?;
+                let nums = self.take_numbers::<1>()?;
                 self.stroke_cs = ColorSpaceKind::DeviceGray;
                 self.stroke_tiling = None;
                 self.stroke_paint = Some(Paint::Solid(rgb_from_unit(nums[0], nums[0], nums[0])));
@@ -3737,7 +3734,7 @@ impl<'a> State<'a> {
                 // (DeviceCMYK → DeviceRGB): a simple operation that does
                 // not involve black generation or undercolour removal.
                 // The operator also sets the implicit colour space.
-                let nums = self.take_numbers(4)?;
+                let nums = self.take_numbers::<4>()?;
                 let p = Some(Paint::Solid(rgb_from_cmyk(
                     nums[0], nums[1], nums[2], nums[3],
                 )));
@@ -3816,11 +3813,11 @@ impl<'a> State<'a> {
 
             // Stroke style -----------------------------------------
             b"w" => {
-                let nums = self.take_numbers(1)?;
+                let nums = self.take_numbers::<1>()?;
                 self.stroke_width = nums[0];
             }
             b"J" => {
-                let nums = self.take_numbers(1)?;
+                let nums = self.take_numbers::<1>()?;
                 self.line_cap = match nums[0] as i32 {
                     0 => LineCap::Butt,
                     1 => LineCap::Round,
@@ -3829,7 +3826,7 @@ impl<'a> State<'a> {
                 };
             }
             b"j" => {
-                let nums = self.take_numbers(1)?;
+                let nums = self.take_numbers::<1>()?;
                 self.line_join = match nums[0] as i32 {
                     0 => LineJoin::Miter,
                     1 => LineJoin::Round,
@@ -3838,7 +3835,7 @@ impl<'a> State<'a> {
                 };
             }
             b"M" => {
-                let nums = self.take_numbers(1)?;
+                let nums = self.take_numbers::<1>()?;
                 self.miter_limit = nums[0];
             }
             b"d" => {
@@ -3959,7 +3956,7 @@ impl<'a> State<'a> {
             b"Td" => {
                 // tx ty Td — text-line-matrix moves by (tx, ty);
                 // text matrix copies from it.
-                if let Ok(nums) = self.take_numbers(2) {
+                if let Ok(nums) = self.take_numbers::<2>() {
                     let (tx, ty) = (nums[0], nums[1]);
                     let m = Transform2D {
                         a: 1.0,
@@ -3976,7 +3973,7 @@ impl<'a> State<'a> {
             }
             b"TD" => {
                 // tx ty TD — equivalent to "-ty TL tx ty Td".
-                if let Ok(nums) = self.take_numbers(2) {
+                if let Ok(nums) = self.take_numbers::<2>() {
                     let (tx, ty) = (nums[0], nums[1]);
                     self.text_leading = -ty;
                     let m = Transform2D {
@@ -3995,7 +3992,7 @@ impl<'a> State<'a> {
             b"Tm" => {
                 // a b c d e f Tm — set text matrix + text line matrix
                 // to the six-element matrix verbatim.
-                if let Ok(nums) = self.take_numbers(6) {
+                if let Ok(nums) = self.take_numbers::<6>() {
                     let m = Transform2D {
                         a: nums[0],
                         b: nums[1],
@@ -4031,20 +4028,7 @@ impl<'a> State<'a> {
             // Text showing — §9.4.3 + Table 109 -------------------
             b"Tj" => {
                 // string Tj
-                let bytes = match self.operands.last() {
-                    Some(Operand::String(s)) => s.clone(),
-                    _ => Vec::new(),
-                };
-                let metrics = self.current_font_metrics();
-                self.emit_text_show(bytes.clone(), TextShowOp::Tj);
-                // §9.6.5 — a Type 3 font paints each glyph's /CharProcs
-                // description into the scene at the current text origin,
-                // before Tm advances.
-                self.paint_type3_show(&bytes);
-                // §9.4.4 — advance Tm by the shown glyphs so a
-                // following show on the same line starts at the right
-                // origin.
-                self.advance_text(&bytes, &metrics);
+                self.show_string(TextShowOp::Tj);
                 self.operands.clear();
             }
             b"TJ" => {
@@ -4055,35 +4039,37 @@ impl<'a> State<'a> {
                 // Tm by `−Tj/1000 × Tfs × Th`). The decoded payload
                 // surfaced on the event is the concatenation of every
                 // string element.
+                if !self.needs_text_positions() {
+                    self.operands.clear();
+                    return Ok(());
+                }
                 let metrics = self.current_font_metrics();
-                let mut bytes = Vec::new();
-                let mut elements: Vec<TjElem> = Vec::new();
-                if let Some(Operand::Array(items)) = self.operands.last() {
-                    for el in items {
-                        match el {
-                            ArrayElem::String(s) => {
-                                bytes.extend_from_slice(s);
-                                elements.push(TjElem::Str(s.clone()));
-                            }
-                            ArrayElem::Number(n) => elements.push(TjElem::Kern(*n)),
+                let elements = match self.operands.pop() {
+                    Some(Operand::Array(items)) => items,
+                    _ => Vec::new(),
+                };
+                if self.recording_text() {
+                    let mut bytes = Vec::new();
+                    for item in &elements {
+                        if let ArrayElem::String(s) = item {
+                            bytes.extend_from_slice(s);
                         }
                     }
+                    self.emit_text_show(bytes, TextShowOp::TJ);
                 }
-                // Record the show at the array's start origin first.
-                self.emit_text_show(bytes, TextShowOp::TJ);
                 let tfs = self.current_font.as_ref().map(|(_, s)| *s).unwrap_or(0.0);
                 let th = self.horiz_scale;
                 for el in elements {
                     match el {
-                        TjElem::Str(s) => {
+                        ArrayElem::String(s) => {
                             // §9.6.5 — paint Type 3 glyphs at this
                             // element's origin, then advance Tm past
                             // them (so the next element / kern starts
                             // at the right place).
-                            self.paint_type3_show(&s);
+                            self.paint_type3_show(&s, &metrics);
                             self.advance_text(&s, &metrics);
                         }
-                        TjElem::Kern(adj) => {
+                        ArrayElem::Number(adj) => {
                             // A positive kern moves the next glyph
                             // *left* (§9.4.3): tx = −adj/1000 × Tfs × Th.
                             let tx = -adj / 1000.0 * tfs * th;
@@ -4107,14 +4093,7 @@ impl<'a> State<'a> {
                 };
                 self.text_line_matrix = compose(self.text_line_matrix, m);
                 self.text_matrix = self.text_line_matrix;
-                let bytes = match self.operands.last() {
-                    Some(Operand::String(s)) => s.clone(),
-                    _ => Vec::new(),
-                };
-                let metrics = self.current_font_metrics();
-                self.emit_text_show(bytes.clone(), TextShowOp::SingleQuote);
-                self.paint_type3_show(&bytes);
-                self.advance_text(&bytes, &metrics);
+                self.show_string(TextShowOp::SingleQuote);
                 self.operands.clear();
             }
             b"\"" => {
@@ -4142,14 +4121,7 @@ impl<'a> State<'a> {
                 };
                 self.text_line_matrix = compose(self.text_line_matrix, m);
                 self.text_matrix = self.text_line_matrix;
-                let bytes = match self.operands.last() {
-                    Some(Operand::String(s)) => s.clone(),
-                    _ => Vec::new(),
-                };
-                let metrics = self.current_font_metrics();
-                self.emit_text_show(bytes.clone(), TextShowOp::DoubleQuote);
-                self.paint_type3_show(&bytes);
-                self.advance_text(&bytes, &metrics);
+                self.show_string(TextShowOp::DoubleQuote);
                 self.operands.clear();
             }
 
@@ -4727,6 +4699,32 @@ impl<'a> State<'a> {
         true
     }
 
+    fn recording_text(&self) -> bool {
+        self.collect_text_shows && self.in_text_object && self.font_resources.is_some()
+    }
+
+    fn needs_text_positions(&self) -> bool {
+        // Even an ordinary font can advance the origin of a later Type 3
+        // glyph in the same text object.
+        self.recording_text() || self.type3_fonts.is_some()
+    }
+
+    fn show_string(&mut self, operator: TextShowOp) {
+        if !self.needs_text_positions() {
+            return;
+        }
+        let bytes = match self.operands.pop() {
+            Some(Operand::String(bytes)) => bytes,
+            _ => Vec::new(),
+        };
+        let metrics = self.current_font_metrics();
+        if self.recording_text() {
+            self.emit_text_show(bytes.clone(), operator);
+        }
+        self.paint_type3_show(&bytes, &metrics);
+        self.advance_text(&bytes, &metrics);
+    }
+
     /// Emit one [`ContentTextShow`] event for the current state. Only
     /// fired when `in_text_object` is `true` and the caller plumbed
     /// in `/Resources /Font` (so we have a meaningful font_dict to
@@ -4738,9 +4736,7 @@ impl<'a> State<'a> {
     /// The position is the text-matrix origin `(e, f)` at the moment
     /// of the show — §9.4.4 Table 108's `Tm = [a b c d e f]`.
     fn emit_text_show(&mut self, bytes: Vec<u8>, operator: TextShowOp) {
-        if !self.in_text_object || self.font_resources.is_none() {
-            return;
-        }
+        debug_assert!(self.recording_text());
         let (font_name, font_size) = match &self.current_font {
             Some((n, s)) => (n.clone(), *s),
             None => (String::new(), 0.0),
@@ -4838,7 +4834,7 @@ impl<'a> State<'a> {
     /// from `/Encoding` or `/CharProcs` paints nothing (§9.6.5 step b).
     /// Re-entrancy (a glyph that itself shows Type 3 text) is depth-
     /// bounded by `type3_depth`.
-    fn paint_type3_show(&mut self, bytes: &[u8]) {
+    fn paint_type3_show(&mut self, bytes: &[u8], metrics: &FontMetrics) {
         // Invisible text-render mode shows no marks (§9.3.6 mode 3).
         if self.text_render_mode == 3 {
             return;
@@ -4847,10 +4843,10 @@ impl<'a> State<'a> {
             return;
         }
         let font_name = match &self.current_font {
-            Some((n, _)) if !n.is_empty() => n.clone(),
+            Some((n, _)) if !n.is_empty() => n.as_str(),
             _ => return,
         };
-        let font = match self.type3_fonts.and_then(|m| m.get(&font_name)) {
+        let font = match self.type3_fonts.and_then(|m| m.get(font_name)) {
             Some(f) => f,
             None => return,
         };
@@ -4876,7 +4872,6 @@ impl<'a> State<'a> {
         // `self.text_matrix` once, after the whole string). We walk a
         // local running matrix so painting and the caller's advance stay
         // independent.
-        let metrics = self.current_font_metrics();
         let scale = metrics.text_scale();
         // The current fill colour the graphics state supplies — a
         // shape-only (`d1`) glyph (§9.6.5 Table 113) is painted with this
@@ -5092,7 +5087,8 @@ impl<'a> State<'a> {
         self.current_path.as_mut().unwrap()
     }
 
-    fn take_numbers(&mut self, n: usize) -> Result<Vec<f32>, PdfError> {
+    fn take_numbers<const N: usize>(&mut self) -> Result<[f32; N], PdfError> {
+        let n = N;
         if self.operands.len() < n {
             return Err(PdfError::other(format!(
                 "PDF content parser: operator needed {n} numeric operands, got {}",
@@ -5100,11 +5096,10 @@ impl<'a> State<'a> {
             )));
         }
         let split = self.operands.len() - n;
-        let tail: Vec<Operand> = self.operands.drain(split..).collect();
-        let mut out = Vec::with_capacity(n);
-        for op in tail {
+        let mut out = [0.0; N];
+        for (slot, op) in out.iter_mut().zip(self.operands.drain(split..)) {
             match op {
-                Operand::Number(f) => out.push(f),
+                Operand::Number(f) => *slot = f,
                 other => {
                     return Err(PdfError::other(format!(
                         "PDF content parser: expected numeric operand, got {other:?}"
@@ -5116,7 +5111,7 @@ impl<'a> State<'a> {
     }
 
     fn take_point(&mut self) -> Result<Point, PdfError> {
-        let nums = self.take_numbers(2)?;
+        let nums = self.take_numbers::<2>()?;
         Ok(Point::new(nums[0], nums[1]))
     }
 
@@ -11035,6 +11030,34 @@ mod tests {
         assert!(p.shadings[0].mesh.is_none());
         let g = p.shadings[0].gradient.as_ref().expect("gradient surfaced");
         assert!(matches!(g, ShadingGradient::Axial { .. }));
+    }
+
+    #[test]
+    fn page_painting_advances_to_type3_glyphs_without_collecting_text() {
+        let fonts = font_res_with("F", simple_font_with_widths(65, &[500, 250]));
+        let glyph = Type3Font {
+            font_matrix: Transform2D::identity(),
+            encoding: BTreeMap::from([(b'C', "box".to_owned())]),
+            glyphs: BTreeMap::from([(
+                "box".to_owned(),
+                parse_content_stream(b"1 2 3 4 re f").unwrap(),
+            )]),
+            shape_only: BTreeSet::new(),
+        };
+        let types = BTreeMap::from([("G".to_owned(), glyph)]);
+        let mut state =
+            State::new(None, Some(&fonts), None, None, None).with_type3_fonts(Some(&types));
+        state.collect_text_shows = false;
+        state
+            .parse(b"BT /F 10 Tf (A) Tj [(B) 100 (A)] TJ /G 10 Tf (C) Tj ET")
+            .unwrap();
+        let parsed = state.finish();
+        assert!(parsed.text_shows.is_empty());
+        let Node::Group(g) = &parsed.root.children[0] else {
+            panic!("expected painted glyph");
+        };
+        // 5 + 2.5 - 1 + 5 units from the preceding font.
+        assert!((g.transform.e - 11.5).abs() < 1e-4);
     }
 
     /// Build a simple font with explicit per-code `/Widths` so the

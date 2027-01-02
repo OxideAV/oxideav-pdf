@@ -1270,7 +1270,7 @@ fn decode_page(
         None
     };
 
-    let parsed = parse_content_stream_in_page(
+    let mut root = parse_content_stream_in_page(
         &content_bytes,
         ext_gstate_dict.as_ref(),
         fonts_dict.as_ref(),
@@ -1286,7 +1286,6 @@ fn decode_page(
         image_xobjects.as_ref(),
         &reader.splice_budget,
     )?;
-    let mut root = parsed.root;
 
     // §12.5.5 — paint each /Annots annotation's applicable appearance
     // stream on top of the page content (the appearance composites
@@ -1818,7 +1817,7 @@ fn resolve_one_tiling_pattern(
         None => None,
     };
 
-    let parsed = parse_content_stream_in_page(
+    let root = parse_content_stream_in_page(
         &content_bytes,
         ext_gstate_dict.as_ref(),
         fonts_dict.as_ref(),
@@ -1834,11 +1833,11 @@ fn resolve_one_tiling_pattern(
         None,
         &reader.splice_budget,
     )?;
-    if parsed.root.children.is_empty() {
+    if root.children.is_empty() {
         return Ok(None);
     }
     Ok(Some(TilingPattern {
-        cell: parsed.root,
+        cell: root,
         bbox,
         xstep,
         ystep,
@@ -2113,7 +2112,7 @@ fn parse_glyph_description(
         None => None,
     };
 
-    let parsed = parse_content_stream_in_page(
+    let root = parse_content_stream_in_page(
         content_bytes,
         ext_gstate_dict.as_ref(),
         fonts_dict.as_ref(),
@@ -2129,10 +2128,10 @@ fn parse_glyph_description(
         None,
         &reader.splice_budget,
     )?;
-    if parsed.root.children.is_empty() {
+    if root.children.is_empty() {
         return Ok(None);
     }
-    Ok(Some(parsed.root))
+    Ok(Some(root))
 }
 
 /// A six-number `/FontMatrix` / `/Matrix` array `Object` as a
@@ -3163,7 +3162,7 @@ fn resolve_one_form_xobject(
         None => None,
     };
 
-    let parsed = parse_content_stream_in_page(
+    let root = parse_content_stream_in_page(
         &content_bytes,
         ext_gstate_dict.as_ref(),
         fonts_dict.as_ref(),
@@ -3185,7 +3184,7 @@ fn resolve_one_form_xobject(
     // transform is the form's /Matrix and whose clip is the /BBox, so
     // the §8.10.1 (b) concat-Matrix and (c) clip-BBox steps wrap the
     // form's own content as a single splice-able unit.
-    let inner = parsed.root;
+    let inner = root;
     let matrix = form_matrix(&stream.dict);
     let clip = form_bbox_clip(&stream.dict);
     let children = if inner.transform == Transform2D::identity()
