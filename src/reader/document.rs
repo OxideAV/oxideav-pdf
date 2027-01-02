@@ -1181,7 +1181,17 @@ fn resolve_inheritable_attr(
             break;
         }
         depth += 1;
-        let Object::Dict(node) = reader.resolve(parent_id)? else {
+        // The page-tree walk normally cached this ancestor already.
+        // Borrow its dictionary. Cloning the whole object for each leaf
+        // would copy the /Kids array once per sibling and per attribute.
+        let fetched;
+        let parent_object = if let Some(obj) = reader.cache.get(&parent_id) {
+            obj
+        } else {
+            fetched = reader.resolve(parent_id)?;
+            &fetched
+        };
+        let Object::Dict(node) = parent_object else {
             break;
         };
         if let Some((_, v)) = node.entries().iter().find(|(k, _)| k == key) {

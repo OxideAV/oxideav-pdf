@@ -193,4 +193,13 @@ fn main() {
     run_scenario("classic_xref_120p", &classic, iters);
     run_scenario("xref_stream_120p", &xref_stream, iters);
     run_scenario("objstm_120p", &objstm, iters);
+
+    // Isolate inheritance lookup on a wide /Pages node. An absent
+    // /Rotate forces a parent lookup on each of these empty leaves.
+    let wide = Scene {
+        pages: Some(vec![Page::new(560.0, 743.0); 2048]),
+        ..Scene::default()
+    };
+    let bytes = write_pdf_from_scene(&wide).expect("write wide tree");
+    run_scenario("wide_tree_2048p", &bytes, iters);
 }
