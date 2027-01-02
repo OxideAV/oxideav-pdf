@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.3](https://github.com/OxideAV/oxideav-pdf/compare/v0.3.2...v0.3.3) - 2027-01-02
+
+### Added
+
+- index PDF pages for selective rendering, metadata and original labels
+
+### Fixed
+
+- tolerate finite exponents in PDF content stream coordinates and arrays
+
+### Other
+
+- skip unused PDF text events and reuse numeric operand storage while painting
+- borrow cached PDF ancestors when resolving inherited page attributes
+
 ## [0.3.2](https://github.com/OxideAV/oxideav-pdf/compare/v0.3.1...v0.3.2) - 2026-12-28
 
 ### Other
