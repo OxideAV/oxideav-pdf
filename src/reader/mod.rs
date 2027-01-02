@@ -79,7 +79,7 @@ pub use content::{
     parse_content_stream_with_resources,
 };
 pub use document::{
-    DocumentReader, read_pdf_to_scene, read_pdf_to_scene_with_certificate,
+    DocumentReader, PageInfo, PageReader, read_pdf_to_scene, read_pdf_to_scene_with_certificate,
     read_pdf_to_scene_with_certificate_and_trust_store, read_pdf_to_scene_with_password,
 };
 pub use encoding::{

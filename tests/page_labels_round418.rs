@@ -169,3 +169,96 @@ fn qpdf_check_accepts_page_label_fixture() {
     let _ = std::fs::remove_file(&path);
     assert!(status, "qpdf --check rejected the page-label fixture");
 }
+
+#[test]
+fn selected_pages_keep_their_original_labels_and_order() {
+    let bytes = fixture_bytes();
+    let mut reader =
+        oxideav_pdf::PageReader::from_reader(DocumentReader::open(&bytes).unwrap()).unwrap();
+    assert_eq!(reader.page_count(), 9);
+    let selection = [8, 3, 5, 3];
+    let pages = reader.read_pages(&selection).unwrap().pages.unwrap();
+    for ((page, index), expected) in pages.iter().zip(selection).zip(["A-9", "iv", "2", "iv"]) {
+        assert_eq!(page.label.as_deref(), Some(expected));
+        assert_eq!(reader.page_info(index).unwrap().label, page.label);
+    }
+    assert_eq!(pages.len(), selection.len());
+    let all = oxideav_pdf::read_pdf_to_scene(&bytes)
+        .unwrap()
+        .pages
+        .unwrap();
+    assert_eq!(all[7].label.as_deref(), Some("A-8"));
+    assert!(reader.read_pages(&[]).unwrap().pages.unwrap().is_empty());
+    assert!(reader.page_info(9).is_err());
+    assert!(reader.read_page(usize::MAX).is_err());
+}
+
+#[test]
+fn metadata_skips_content_and_selection_skips_unrequested_pages() {
+    let mut objects = fixture();
+    objects[2].1 = "<< /Type /Page /Parent 2 0 R /Contents false >>".into();
+    let bytes = build_pdf(&objects);
+    let mut reader = oxideav_pdf::PageReader::open(&bytes).unwrap();
+    assert_eq!(reader.page_info(0).unwrap().height, 842.);
+    assert!(reader.read_all().is_err());
+    assert!(
+        reader
+            .read_pages(&[0, 9])
+            .unwrap_err()
+            .to_string()
+            .contains("index 9")
+    );
+    assert_eq!(reader.read_pages(&[1, 2]).unwrap().pages.unwrap().len(), 2);
+}
+
+#[test]
+fn indirect_inherited_geometry_and_content_array() {
+    let data = "1 1 20 20 re f";
+    let bytes = build_pdf(&[
+        (1, "<< /Type /Catalog /Pages 2 0 R >>".into()),
+        (
+            2,
+            "<< /Type /Pages /Kids 3 0 R /Count 99 /MediaBox 4 0 R /Rotate 5 0 R >>".into(),
+        ),
+        (3, "[7 0 R 8 0 R]".into()),
+        (4, "[10 20 110 6 0 R]".into()),
+        (5, "-90".into()),
+        (6, "220.5".into()),
+        (7, "<< /Type /Page /Parent 2 0 R /Contents 9 0 R >>".into()),
+        (
+            8,
+            "<< /Type /Page /Parent 2 0 R /Rotate 0 /Contents null >>".into(),
+        ),
+        (9, "[10 0 R]".into()),
+        (
+            10,
+            format!("<< /Length {} >>\nstream\n{data}\nendstream", data.len()),
+        ),
+    ]);
+    let mut reader = oxideav_pdf::PageReader::open(&bytes).unwrap();
+    assert_eq!(reader.page_count(), 2);
+    let info = reader.page_info(0).unwrap();
+    assert_eq!(
+        (info.width, info.height, info.orientation, info.label),
+        (100., 200.5, 270, None)
+    );
+    let p = reader.read_page(0).unwrap();
+    assert_eq!((p.width, p.height, p.orientation), (100., 200.5, 270));
+    assert!(!p.content.root.children.is_empty());
+    assert_eq!(reader.read_page(1).unwrap().orientation, 0);
+}
+
+#[test]
+fn large_start_numbers_have_bounded_display_labels() {
+    for style in ["R", "a"] {
+        let mut objects = fixture();
+        objects[11].1 = format!("<< /Nums [1 << /S /{style} /St {} >>] >>", i64::MAX);
+        let bytes = build_pdf(&objects);
+        let mut reader = oxideav_pdf::PageReader::open(&bytes).unwrap();
+        assert_eq!(reader.page_info(0).unwrap().label.as_deref(), Some("1"));
+        assert_eq!(
+            reader.page_info(8).unwrap().label,
+            Some(i64::MAX.to_string())
+        );
+    }
+}

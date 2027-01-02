@@ -265,6 +265,12 @@ for an end-to-end verify.
   §7.9.6 `/Limits`-guided descent. The shared `nametree` module
   (§7.9.6 name trees + §7.9.7 number trees) backs these plus the
   attachments walker.
+- **Selective decoding** — `let mut pages = oxideav_pdf::PageReader::open(&pdf)?;`
+  indexes the page dictionaries once. `pages.page_info(0)?` reads the first
+  page's unrotated dimensions, rotation and optional label without decoding
+  content or resources. `pages.read_page(0)?` returns that page alone.
+  `pages.read_pages(&[2, 0, 2])?` produces a scene in the requested order
+  with document metadata and the original page labels.
 - **Page labels** — `page_labels()` synthesises the §12.4.2 per-page
   label strings from the catalogue `/PageLabels` number tree (decimal
   / Roman / letter styles, prefix, `/St` start value);

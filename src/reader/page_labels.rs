@@ -80,6 +80,8 @@ pub struct PageLabelRange {
 
 impl PageLabelRange {
     /// The label of the page `offset` pages into this range.
+    /// Roman and letter styles fall back to decimal beyond 4096 repeated
+    /// thousands or letters, bounding the expansion of very large `/St` values.
     pub fn label_at(&self, offset: i64) -> String {
         let mut out = self.prefix.clone();
         if let Some(style) = self.style {
@@ -223,7 +225,7 @@ fn numeric_portion(style: PageLabelStyle, value: i64) -> String {
 /// positive integers only; a value < 1 (unreachable through the
 /// clamped `/St`, but defensive) falls back to decimal.
 fn roman(value: i64) -> String {
-    if value < 1 {
+    if !(1..=4_096_999).contains(&value) {
         return value.to_string();
     }
     const TABLE: [(i64, &str); 13] = [
@@ -256,7 +258,7 @@ fn roman(value: i64) -> String {
 /// AA to ZZ for the next 26, and so on" — value `n` is the letter
 /// `(n−1) mod 26` repeated `⌈n / 26⌉` times.
 fn alpha(value: i64, base: u8) -> String {
-    if value < 1 {
+    if !(1..=4096 * 26).contains(&value) {
         return value.to_string();
     }
     let letter = (base + ((value - 1) % 26) as u8) as char;

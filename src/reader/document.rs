@@ -991,66 +991,11 @@ pub fn read_pdf_to_scene_with_certificate_and_trust_store(
     decode_to_scene(reader)
 }
 
-fn decode_to_scene(mut reader: DocumentReader<'_>) -> Result<Scene, PdfError> {
-    // Catalog → /Pages reference.
-    let root_id = reader.xref.root()?;
-    let catalog = reader.resolve(root_id)?;
-    let Object::Dict(catalog) = catalog else {
-        return Err(PdfError::other(format!(
-            "PDF reader: /Root must be a dictionary (got {catalog:?})"
-        )));
-    };
-    let pages_ref = catalog
-        .entries()
-        .iter()
-        .find(|(k, _)| k == "Pages")
-        .map(|(_, v)| v.clone())
-        .ok_or_else(|| PdfError::other("PDF reader: catalog missing /Pages"))?;
-    let Object::Reference(pages_root_id) = pages_ref else {
-        return Err(PdfError::other(format!(
-            "PDF reader: catalog /Pages must be an indirect reference (got {pages_ref:?})"
-        )));
-    };
+mod pages;
+pub use pages::{PageInfo, PageReader};
 
-    // Walk the /Pages tree depth-first into a flat list of Page leaf
-    // ids.
-    let mut leaves = Vec::new();
-    walk_pages_tree(&mut reader, pages_root_id, &mut leaves)?;
-    if leaves.is_empty() {
-        return Err(PdfError::other(
-            "PDF reader: /Pages tree contained no Page leaves",
-        ));
-    }
-
-    // Resolve the catalog's optional-content state once (§8.11) — the
-    // annotation-appearance path consults it for per-annotation /OC
-    // visibility (§12.5.2 Table 164). A malformed /OCProperties is
-    // treated as "not layered" rather than failing the whole decode.
-    let optional_content = crate::reader::ocg::optional_content(&mut reader).unwrap_or(None);
-
-    // Decode each Page → oxideav_scene::Page.
-    let mut scene_pages = Vec::with_capacity(leaves.len());
-    for leaf_id in leaves {
-        scene_pages.push(decode_page(
-            &mut reader,
-            leaf_id,
-            optional_content.as_ref(),
-        )?);
-    }
-
-    // /Info → Metadata.
-    let metadata = if let Some(info_id) = reader.xref.info() {
-        let info = reader.resolve(info_id)?;
-        decode_metadata(info)?
-    } else {
-        Metadata::default()
-    };
-
-    Ok(Scene {
-        pages: Some(scene_pages),
-        metadata,
-        ..Scene::default()
-    })
+fn decode_to_scene(reader: DocumentReader<'_>) -> Result<Scene, PdfError> {
+    PageReader::from_reader(reader)?.read_all()
 }
 
 /// Maximum nesting depth of a §7.7.3.2 /Pages tree the reader will
@@ -1120,7 +1065,7 @@ fn walk_pages_tree_inner(
                 .ok_or_else(|| {
                     PdfError::other(format!("PDF reader: /Pages node {node_id:?} missing /Kids"))
                 })?;
-            let Object::Array(items) = kids else {
+            let Object::Array(items) = reader.deref(kids)? else {
                 return Err(PdfError::other(format!(
                     "PDF reader: /Kids must be an array on {node_id:?}"
                 )));
@@ -1208,52 +1153,28 @@ fn resolve_inheritable_attr(
 
 fn decode_page(
     reader: &mut DocumentReader<'_>,
-    page_id: ObjectId,
+    page_dict: Dict,
+    info: PageInfo,
     optional_content: Option<&crate::reader::ocg::OptionalContent>,
 ) -> Result<Page, PdfError> {
     reader
         .splice_budget
         .set(crate::reader::content::MAX_SPLICE_WEIGHT);
-    let page_obj = reader.resolve(page_id)?;
-    let Object::Dict(page_dict) = page_obj else {
-        return Err(PdfError::other(format!(
-            "PDF reader: page {page_id:?} is not a dict"
-        )));
-    };
-
-    // /MediaBox is required for the leaf page or inherited from an
-    // ancestor /Pages node (§7.7.3.4 — `MediaBox` is one of the four
-    // inheritable page attributes alongside `Resources`, `CropBox`,
-    // and `Rotate`). Walk the `/Parent` chain when the leaf omits it.
-    let media_box = resolve_inheritable_attr(reader, &page_dict, "MediaBox")?;
-    let (width, height) = match media_box {
-        Some(Object::Array(items)) if items.len() == 4 => {
-            let llx = number_to_f32(&items[0])?;
-            let lly = number_to_f32(&items[1])?;
-            let urx = number_to_f32(&items[2])?;
-            let ury = number_to_f32(&items[3])?;
-            ((urx - llx).abs(), (ury - lly).abs())
-        }
-        Some(other) => {
-            return Err(PdfError::other(format!(
-                "PDF reader: /MediaBox must be a 4-array (got {other:?})"
-            )));
-        }
-        None => {
-            // No /MediaBox on the page or any ancestor — default to A4
-            // portrait so the page object is still constructible.
-            (595.0, 842.0)
-        }
-    };
-
+    let PageInfo {
+        width,
+        height,
+        orientation,
+        label,
+    } = info;
     // /Contents is one stream OR an array of streams. Concatenate.
     let contents_obj = page_dict
         .entries()
         .iter()
         .find(|(k, _)| k == "Contents")
         .map(|(_, v)| v.clone());
-    let content_bytes = match contents_obj {
-        Some(Object::Reference(id)) => extract_stream_data(reader, id)?,
+    let content_bytes = match contents_obj.map(|obj| reader.deref(obj)).transpose()? {
+        Some(Object::Stream(s)) => decode_stream(&s)?,
+        Some(Object::Null) | None => Vec::new(),
         Some(Object::Array(items)) => {
             let mut all = Vec::new();
             for item in items {
@@ -1269,7 +1190,6 @@ fn decode_page(
                 "PDF reader: /Contents must be a Stream or array (got {other:?})"
             )));
         }
-        None => Vec::new(),
     };
 
     // /Resources is a dictionary or an indirect reference to one
@@ -1389,16 +1309,8 @@ fn decode_page(
     }
 
     let mut page = Page::new(width, height);
-    // /Rotate (§7.7.3.3 Table 30) — degrees clockwise, a multiple of
-    // 90, inheritable. Normalise any multiple of 90 (incl. negative /
-    // > 360 values some producers emit) into the canonical 0 / 90 /
-    // 180 / 270 the scene `Page::orientation` carries; a non-multiple
-    // of 90 is malformed and left at the default 0.
-    if let Some(Object::Integer(deg)) = resolve_inheritable_attr(reader, &page_dict, "Rotate")?
-        && deg % 90 == 0
-    {
-        page.orientation = (deg.rem_euclid(360)) as u16;
-    }
+    page.orientation = orientation;
+    page.label = label;
     page.content = VectorFrame {
         width,
         height,
