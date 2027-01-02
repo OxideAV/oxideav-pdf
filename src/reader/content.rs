@@ -5381,11 +5381,15 @@ impl<'a> State<'a> {
                                 "PDF content parser: non-UTF-8 number at byte {i}"
                             ))
                         })?;
-                        let f: f32 = s.parse().map_err(|_| {
-                            PdfError::other(format!(
-                                "PDF content parser: invalid number `{s}` at byte {i}"
-                            ))
-                        })?;
+                        let f: f32 =
+                            s.parse()
+                                .ok()
+                                .filter(|f: &f32| f.is_finite())
+                                .ok_or_else(|| {
+                                    PdfError::other(format!(
+                                        "PDF content parser: invalid number `{s}` at byte {i}"
+                                    ))
+                                })?;
                         self.operands.push(Operand::Number(f));
                         i = end;
                         continue;
@@ -6996,7 +7000,7 @@ enum NumScan {
     /// path; the first field is the byte after the number.
     Fast(usize, f32),
     /// Number scanned but outside the fast-path range (significand ≥
-    /// 2^24 or more than 10 fractional digits); the payload is the
+    /// 2^24, more than 10 fractional digits or an exponent). This is the
     /// byte after the number — the caller re-parses the scanned bytes
     /// through `str::parse` with its own error policy.
     Slow(usize),
@@ -7050,6 +7054,22 @@ fn scan_number(input: &[u8], start: usize) -> NumScan {
     }
     if !saw_digit {
         return NumScan::NotANumber;
+    }
+    // Some producers serialize small transform coefficients with an
+    // exponent despite the decimal-only grammar. Accept complete exponents
+    // via the float parser. Leave following keywords (e.g. ET) untouched.
+    if matches!(input.get(end), Some(b'e' | b'E')) {
+        let mut cursor = end + 1;
+        if matches!(input.get(cursor), Some(b'+' | b'-')) {
+            cursor += 1;
+        }
+        let digits = cursor;
+        while input.get(cursor).is_some_and(u8::is_ascii_digit) {
+            cursor += 1;
+        }
+        if cursor > digits {
+            return NumScan::Slow(cursor);
+        }
     }
     if !wide && mant < (1 << 24) && frac <= 10 {
         let q = mant as f32 / POW10_F32[frac];
@@ -7593,6 +7613,7 @@ fn read_array(input: &[u8], start: usize) -> Result<(usize, Vec<ArrayElem>), Pdf
                     // dropped, matching the historical policy.
                     if let Ok(s) = str::from_utf8(&input[nstart..next])
                         && let Ok(f) = s.parse::<f32>()
+                        && f.is_finite()
                     {
                         items.push(ArrayElem::Number(f));
                     }
@@ -7730,6 +7751,28 @@ mod tests {
                 matches!(scan_number(case, 0), NumScan::NotANumber),
                 "{case:?} must not scan as a number"
             );
+        }
+    }
+
+    #[test]
+    fn exponent_operands_in_transforms_and_arrays() {
+        let shadings = shading_res_with("Shade", Dict::new());
+        let parsed = parse_with_shading(
+            b"2 -1.75E-6 .125e+1 3 4e1 5 cm /Shade sh",
+            None,
+            None,
+            Some(&shadings),
+        );
+        let m = &parsed.shadings[0].ctm;
+        assert_eq!((m.b, m.c, m.e), (-1.75e-6, 1.25, 40.));
+        let (_, items) = read_array(b"[1e2 -5E-1 1e1000]", 0).unwrap();
+        assert!(matches!(
+            items[..],
+            [ArrayElem::Number(100.), ArrayElem::Number(-0.5)]
+        ));
+        assert!(parse_content_stream(b"1e9999 0 m").is_err());
+        for bytes in [b"8ET".as_slice(), b"8E", b"8e+", b"8E-]"] {
+            assert!(matches!(scan_number(bytes, 0), NumScan::Fast(1, 8.)));
         }
     }
 
